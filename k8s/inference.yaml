@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agroleaf-inference
+  namespace: agroleaf
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: agroleaf-inference}
+  template:
+    metadata:
+      labels: {app: agroleaf-inference}
+    spec:
+      containers:
+        - name: inference
+          image: agroleaf-inference:local
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8001}]
+          envFrom:
+            - configMapRef: {name: inference-config}
+          volumeMounts:
+            - name: model-files
+              mountPath: /models
+              readOnly: true
+          resources:
+            # Baseline values for the first local experiment only.
+            # Re-measure with profiling and update before final report.
+            requests: {cpu: 500m, memory: 768Mi}
+            limits: {cpu: "2", memory: 2Gi}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 8001}
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet: {path: /health/live, port: 8001}
+            initialDelaySeconds: 25
+            periodSeconds: 10
+      volumes:
+        - name: model-files
+          persistentVolumeClaim: {claimName: model-pvc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference
+  namespace: agroleaf
+spec:
+  selector: {app: agroleaf-inference}
+  ports: [{name: http, port: 8001, targetPort: 8001}]

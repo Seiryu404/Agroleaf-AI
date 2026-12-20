@@ -1,0 +1,93 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: prometheus
+  namespace: agroleaf
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: agroleaf-prometheus}}
+  template:
+    metadata: {labels: {app: agroleaf-prometheus}}
+    spec:
+      containers:
+        - name: prometheus
+          image: prom/prometheus:v2.55.1
+          args: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+          ports: [{containerPort: 9090}]
+          volumeMounts:
+            - name: config
+              mountPath: /etc/prometheus
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          readinessProbe: {httpGet: {path: /-/ready, port: 9090}, initialDelaySeconds: 10}
+          livenessProbe: {httpGet: {path: /-/healthy, port: 9090}, initialDelaySeconds: 20}
+      volumes:
+        - name: config
+          configMap: {name: prometheus-config}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: prometheus
+  namespace: agroleaf
+spec:
+  selector: {app: agroleaf-prometheus}
+  ports: [{name: http, port: 9090, targetPort: 9090}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: agroleaf
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: agroleaf-grafana}}
+  template:
+    metadata: {labels: {app: agroleaf-grafana}}
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.3.1
+          ports: [{containerPort: 3000}]
+          volumeMounts:
+            - name: grafana-provisioning
+              mountPath: /etc/grafana/provisioning/datasources/prometheus.yml
+              subPath: prometheus-datasource.yml
+            - name: grafana-dashboard-provider
+              mountPath: /etc/grafana/provisioning/dashboards/dashboards.yml
+              subPath: dashboards.yml
+            - name: grafana-dashboard
+              mountPath: /var/lib/grafana/dashboards/agroleaf-overview.json
+              subPath: agroleaf-overview.json
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              value: admin
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom: {secretKeyRef: {name: agroleaf-secrets, key: GRAFANA_ADMIN_PASSWORD}}
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            - name: GF_DATASOURCES_DEFAULT_NAME
+              value: Prometheus
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          readinessProbe: {httpGet: {path: /api/health, port: 3000}, initialDelaySeconds: 20}
+          livenessProbe: {httpGet: {path: /api/health, port: 3000}, initialDelaySeconds: 30}
+      volumes:
+        - name: grafana-provisioning
+          configMap: {name: grafana-provisioning}
+        - name: grafana-dashboard-provider
+          configMap: {name: grafana-dashboard-provider}
+        - name: grafana-dashboard
+          configMap: {name: grafana-agroleaf-dashboard}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: agroleaf
+spec:
+  type: NodePort
+  selector: {app: agroleaf-grafana}
+  ports: [{name: http, port: 3000, targetPort: 3000, nodePort: 30300}]

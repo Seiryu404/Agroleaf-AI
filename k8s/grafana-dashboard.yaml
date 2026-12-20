@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-agroleaf-dashboard
+  namespace: agroleaf
+data:
+  agroleaf-overview.json: |
+    {
+      "uid": "agroleaf-overview",
+      "title": "AgroLeaf AI - Service Overview",
+      "tags": ["agroleaf", "uas", "mlops"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "10s",
+      "panels": [
+        {"type":"timeseries","title":"Backend request rate","gridPos":{"x":0,"y":0,"w":12,"h":8},"targets":[{"expr":"sum(rate(http_requests_total{job=\"agroleaf-backend\"}[1m]))","legendFormat":"requests/sec"}]},
+        {"type":"timeseries","title":"Inference latency (seconds)","gridPos":{"x":12,"y":0,"w":12,"h":8},"targets":[{"expr":"histogram_quantile(0.95, sum(rate(agroleaf_model_inference_seconds_bucket[5m])) by (le))","legendFormat":"p95"},{"expr":"histogram_quantile(0.50, sum(rate(agroleaf_model_inference_seconds_bucket[5m])) by (le))","legendFormat":"median"}]},
+        {"type":"timeseries","title":"Backend request errors","gridPos":{"x":0,"y":8,"w":12,"h":8},"targets":[{"expr":"sum(rate(http_requests_total{job=\"agroleaf-backend\",status=~\"5..\"}[5m]))","legendFormat":"5xx/sec"}]},
+        {"type":"timeseries","title":"Inference request rate","gridPos":{"x":12,"y":8,"w":12,"h":8},"targets":[{"expr":"sum(rate(http_requests_total{job=\"agroleaf-inference\"}[1m]))","legendFormat":"requests/sec"}]}
+      ]
+    }

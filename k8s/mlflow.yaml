@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mlflow
+  namespace: agroleaf
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: agroleaf-mlflow}
+  template:
+    metadata:
+      labels: {app: agroleaf-mlflow}
+    spec:
+      containers:
+        - name: mlflow
+          image: agroleaf-mlflow:local
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args:
+            - >-
+              export MLFLOW_BACKEND_STORE_URI="postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/mlflow";
+              mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri "$MLFLOW_BACKEND_STORE_URI" --default-artifact-root "$MLFLOW_ARTIFACT_ROOT"
+          env:
+            - name: MLFLOW_ARTIFACT_ROOT
+              valueFrom: {configMapKeyRef: {name: mlflow-config, key: MLFLOW_ARTIFACT_ROOT}}
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: agroleaf-secrets, key: POSTGRES_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: agroleaf-secrets, key: POSTGRES_PASSWORD}}
+          ports: [{containerPort: 5000}]
+          volumeMounts:
+            - name: mlflow-artifacts
+              mountPath: /mlflow/artifacts
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {cpu: 1, memory: 1Gi}
+          readinessProbe:
+            tcpSocket: {port: 5000}
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: 5000}
+            initialDelaySeconds: 40
+            periodSeconds: 15
+      volumes:
+        - name: mlflow-artifacts
+          persistentVolumeClaim: {claimName: mlflow-artifacts-pvc}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mlflow
+  namespace: agroleaf
+spec:
+  selector: {app: agroleaf-mlflow}
+  ports: [{name: http, port: 5000, targetPort: 5000}]

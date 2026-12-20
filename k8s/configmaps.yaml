@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: agroleaf
+data:
+  POSTGRES_DB: agroleaf
+  DATABASE_URL_TEMPLATE: postgresql+psycopg2://agroleaf:__PASSWORD__@postgres:5432/agroleaf
+  MODEL_SERVICE_URL: http://inference:8001
+  MAX_UPLOAD_MB: "8"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: inference-config
+  namespace: agroleaf
+data:
+  MODEL_DIR: /models
+  IMAGE_SIZE: "224"
+  LOW_CONFIDENCE_THRESHOLD: "0.60"
+  MAX_UPLOAD_MB: "8"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mlflow-config
+  namespace: agroleaf
+data:
+  MLFLOW_ARTIFACT_ROOT: /mlflow/artifacts
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: agroleaf
+data:
+  POSTGRES_DB: agroleaf
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-nginx-config
+  namespace: agroleaf
+data:
+  default.conf: |
+    server {
+      listen 8080;
+      server_name _;
+      root /usr/share/nginx/html;
+      index index.html;
+      client_max_body_size 9m;
+      location /api/ {
+        proxy_pass http://backend:8000/api/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_read_timeout 100s;
+      }
+      location /health/ { proxy_pass http://backend:8000/health/; }
+      location / { try_files $uri $uri/ /index.html; }
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: agroleaf
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+    scrape_configs:
+      - job_name: agroleaf-backend
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["backend:8000"]
+      - job_name: agroleaf-inference
+        metrics_path: /metrics
+        static_configs:
+          - targets: ["inference:8001"]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+  namespace: agroleaf
+data:
+  prometheus-datasource.yml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus:9090
+        isDefault: true
+        editable: true
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-provider
+  namespace: agroleaf
+data:
+  dashboards.yml: |
+    apiVersion: 1
+    providers:
+      - name: AgroLeaf
+        orgId: 1
+        folder: AgroLeaf AI
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards

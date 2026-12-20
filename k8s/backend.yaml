@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agroleaf-backend
+  namespace: agroleaf
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: agroleaf-backend}
+  template:
+    metadata:
+      labels: {app: agroleaf-backend}
+    spec:
+      containers:
+        - name: backend
+          image: agroleaf-backend:local
+          imagePullPolicy: IfNotPresent
+          ports: [{containerPort: 8000}]
+          env:
+            - name: POSTGRES_USER
+              valueFrom: {secretKeyRef: {name: agroleaf-secrets, key: POSTGRES_USER}}
+            - name: POSTGRES_PASSWORD
+              valueFrom: {secretKeyRef: {name: agroleaf-secrets, key: POSTGRES_PASSWORD}}
+            - name: DATABASE_URL
+              value: postgresql+psycopg2://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/agroleaf
+            - name: MODEL_SERVICE_URL
+              valueFrom: {configMapKeyRef: {name: backend-config, key: MODEL_SERVICE_URL}}
+            - name: MAX_UPLOAD_MB
+              valueFrom: {configMapKeyRef: {name: backend-config, key: MAX_UPLOAD_MB}}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 8000}
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/live, port: 8000}
+            initialDelaySeconds: 30
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: agroleaf
+spec:
+  selector: {app: agroleaf-backend}
+  ports: [{name: http, port: 8000, targetPort: 8000}]

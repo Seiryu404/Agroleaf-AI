@@ -1,0 +1,32 @@
+stages:
+  train:
+    cmd: python -m model.train
+    deps:
+      - model/train.py
+      - model/data.py
+      - model/common.py
+      - params.yaml
+      - data/plantvillage_color
+    params:
+      - train
+    outs:
+      - artifacts/model/best_model.pth
+      - artifacts/model/labels.json
+      - artifacts/model/model_metadata.json
+    metrics:
+      - artifacts/metrics/validation_metrics.json:
+          cache: false
+  evaluate:
+    cmd: python -m model.evaluate
+    deps:
+      - model/evaluate.py
+      - model/data.py
+      - model/common.py
+      - data/plantvillage_color
+      - artifacts/model/best_model.pth
+      - artifacts/model/labels.json
+    params:
+      - train
+    metrics:
+      - artifacts/metrics/test_metrics.json:
+          cache: false

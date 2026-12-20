@@ -1,0 +1,11 @@
+**/__pycache__
+**/*.pyc
+.git
+.venv
+node_modules
+frontend/node_modules
+data
+.dvc
+artifacts/metrics
+*.ipynb
+.env

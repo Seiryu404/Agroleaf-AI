@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Environment / secrets
+.env
+*.pem
+*.key
+
+# Dataset / DVC cache
+/data/plantvillage_color/
+!/data/plantvillage_manifest.json
+!/data/plantvillage_color.dvc
+!/data/.gitkeep
+.dvc/cache/
+*.lock.tmp
+
+# Model and experiment artefacts
+/artifacts/model/*
+!/artifacts/model/.gitkeep
+/artifacts/metrics/*
+!/artifacts/metrics/.gitkeep
+/mlruns/
+*.pth
+*.pt
+*.onnx
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# local storage
+agroleaf-dvc-storage/
+experiments/results/

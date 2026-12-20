@@ -1,0 +1,4 @@
+# Avoid tracking transient caches
+.venv
+__pycache__
+artifacts/metrics

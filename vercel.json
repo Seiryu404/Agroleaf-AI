@@ -3,23 +3,11 @@
   "services": {
     "backend": {
       "root": "backend",
-      "framework": "fastapi",
-      "bindings": [
-        {
-          "type": "service",
-          "service": "inference",
-          "format": "url",
-          "env": "INFERENCE_URL"
-        }
-      ]
+      "framework": "fastapi"
     },
     "frontend": {
       "root": "frontend",
       "framework": "vite"
-    },
-    "inference": {
-      "root": "inference",
-      "framework": "fastapi"
     }
   },
   "rewrites": [
